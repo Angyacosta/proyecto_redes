@@ -1,0 +1,746 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Resultados — Sistema de Votación</title>
+  <link rel="stylesheet" href="estilo.css" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <style>
+    /* ── Tabs ── */
+    .tabs {
+      display: flex;
+      gap: 0.3rem;
+      border-bottom: 2px solid #e2e8f0;
+      margin-bottom: 1.5rem;
+    }
+    .tab-btn {
+      padding: 0.7rem 1.4rem;
+      border: none;
+      background: transparent;
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: #718096;
+      cursor: pointer;
+      border-bottom: 3px solid transparent;
+      margin-bottom: -2px;
+      border-radius: 6px 6px 0 0;
+      transition: color 0.2s, border-color 0.2s;
+    }
+    .tab-btn:hover  { color: #4299e1; }
+    .tab-btn.active { color: #2b6cb0; border-bottom-color: #4299e1; background: #ebf8ff; }
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+
+    /* ── Historial table ── */
+    .hist-table { width:100%; border-collapse:collapse; font-size:0.87rem; }
+    .hist-table th {
+      text-align:left; padding:0.7rem 1rem;
+      font-size:0.76rem; color:#4a5568; font-weight:700;
+      text-transform:uppercase; letter-spacing:0.4px;
+      border-bottom:2px solid #e2e8f0; background:#f7fafc;
+    }
+    .hist-table td { padding:0.75rem 1rem; color:#2d3748; border-bottom:1px solid #f0f4f8; }
+    .hist-table tr:last-child td { border-bottom:none; }
+    .hist-table tr:hover td { background:#f7fafc; }
+
+    /* ── Report card ── */
+    .report-card {
+      background:#fff;
+      border:1.5px solid #e2e8f0;
+      border-radius:12px;
+      padding:2rem;
+      margin-bottom:1rem;
+    }
+    .report-header {
+      display:flex; justify-content:space-between; align-items:flex-start;
+      border-bottom:2px solid #e2e8f0; padding-bottom:1rem; margin-bottom:1.5rem;
+    }
+    .report-title { font-size:1.15rem; font-weight:700; color:#1a365d; }
+    .report-meta  { font-size:0.8rem; color:#718096; margin-top:0.3rem; }
+    .report-stat-row {
+      display:grid; grid-template-columns:repeat(3,1fr); gap:1rem; margin-bottom:1.5rem;
+    }
+    .report-stat {
+      background:#f7fafc; border-radius:10px; padding:1rem;
+      text-align:center; border:1px solid #e2e8f0;
+    }
+    .report-stat .val { font-size:1.6rem; font-weight:800; color:#2b6cb0; }
+    .report-stat .lbl { font-size:0.75rem; color:#718096; margin-top:0.2rem; font-weight:600; text-transform:uppercase; }
+    .report-table { width:100%; border-collapse:collapse; font-size:0.86rem; margin-top:1rem; }
+    .report-table th {
+      background:#1a365d; color:#fff; padding:0.6rem 0.9rem;
+      font-size:0.75rem; text-align:left; font-weight:700; text-transform:uppercase;
+    }
+    .report-table td { padding:0.7rem 0.9rem; border-bottom:1px solid #e2e8f0; }
+    .report-table tr:last-child td { border-bottom:none; }
+    .report-table tr:nth-child(even) td { background:#f7fafc; }
+    .pct-bar-wrap { background:#e2e8f0; border-radius:99px; height:8px; width:120px; display:inline-block; vertical-align:middle; }
+    .pct-bar-fill { height:8px; border-radius:99px; }
+    .winner-row td { font-weight:700; background:#fefcbf !important; }
+
+    /* ── Login Overlay ── */
+    .login-overlay {
+      position:fixed; inset:0; background:rgba(15,23,42,0.7);
+      display:flex; align-items:center; justify-content:center;
+      z-index:9999; backdrop-filter:blur(4px);
+    }
+    .login-overlay.hidden { display:none; }
+    .login-card {
+      background:#fff; border-radius:16px; padding:2.5rem 2rem;
+      width:100%; max-width:380px; box-shadow:0 25px 50px rgba(0,0,0,0.3);
+    }
+    .logo-login { font-size:2.5rem; text-align:center; margin-bottom:0.5rem; }
+    .login-card h2 { text-align:center; color:#1a365d; margin-bottom:0.3rem; font-size:1.3rem; }
+    .login-card p  { text-align:center; color:#718096; font-size:0.85rem; margin-bottom:1.2rem; }
+    .btn-full { width:100%; padding:0.75rem; font-size:0.95rem; }
+
+    /* ── Password toggle ── */
+    .password-toggle-wrapper {
+      position:relative; display:flex; align-items:center;
+    }
+    .password-toggle-wrapper input {
+      flex:1; padding-right:2.5rem;
+    }
+    .password-toggle-btn {
+      position:absolute; right:0.8rem; background:none; border:none;
+      font-size:1.2rem; cursor:pointer; color:#4a5568; padding:0.3rem;
+      display:flex; align-items:center; justify-content:center; transition:color 0.2s;
+    }
+    .password-toggle-btn:hover { color:#2b6cb0; }
+
+    /* ── Print ── */
+    @media print {
+      header, footer, nav, .tabs, .tab-btn,
+      #btn-imprimir, #selector-reporte, .no-print { display:none !important; }
+      .tab-panel { display:block !important; }
+      body { background:#fff; }
+      .report-card { border:none; padding:0; box-shadow:none; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- ── Login Overlay ── -->
+<div class="login-overlay" id="login-overlay">
+  <div class="login-card">
+    <div class="logo-login">📊</div>
+    <h2>Resultados — Acceso Admin</h2>
+    <p>Ingrese sus credenciales para ver los resultados</p>
+    <div id="alert-login"></div>
+    <div class="form-group">
+      <label for="login-usuario">Usuario</label>
+      <input type="text" id="login-usuario" placeholder="Ej: admin" autocomplete="username" />
+    </div>
+    <div class="form-group">
+      <label for="login-contrasena">Contraseña</label>
+      <div class="password-toggle-wrapper">
+        <input type="password" id="login-contrasena" placeholder="••••••••" autocomplete="current-password" />
+        <button type="button" class="password-toggle-btn" onclick="togglePasswordVisibility('login-contrasena')" title="Mostrar/Ocultar">👁️</button>
+      </div>
+    </div>
+    <button class="btn btn-primary btn-full" onclick="iniciarSesion()">
+      Iniciar Sesión
+    </button>
+    <a href="index.html" class="btn btn-secondary btn-full" style="margin-top:0.6rem; text-decoration:none; display:block; text-align:center;">
+      ← Volver
+    </a>
+  </div>
+</div>
+
+<header>
+  <span class="logo">📊</span>
+  <div>
+    <h1>Resultados de Votación</h1>
+    <p>Panel de resultados, reportes e historial</p>
+  </div>
+  <nav style="display:flex; gap:0.6rem; align-items:center;">
+    <a href="index.html">Votar</a>
+    <a href="admin.html">Admin</a>
+    <button class="btn btn-secondary" onclick="cerrarSesion()" style="font-size:0.8rem; padding:0.3rem 0.8rem;">
+      Cerrar sesión
+    </button>
+  </nav>
+</header>
+
+<main style="max-width:900px;">
+
+  <!-- ── Tabs ── -->
+  <div class="tabs">
+    <button class="tab-btn active" onclick="cambiarTab('resultados', this)">📊 Resultados</button>
+    <button class="tab-btn"        onclick="cambiarTab('reportes',   this)">📄 Reportes</button>
+    <button class="tab-btn"        onclick="cambiarTab('historial',  this)">📅 Historial</button>
+  </div>
+
+  <!-- ══════════════════════════════════════════════
+       TAB 1 — RESULTADOS
+  ══════════════════════════════════════════════ -->
+  <div class="tab-panel active" id="tab-resultados">
+
+    <div class="card">
+      <h2>🗳️ Seleccionar Elección</h2>
+      <div id="alert-selector"></div>
+      <div class="form-group">
+        <label for="select-eleccion">Elección</label>
+        <select id="select-eleccion" onchange="cargarResultados()">
+          <option value="">— Seleccione una elección —</option>
+        </select>
+      </div>
+    </div>
+
+    <div id="panel-resultados" class="hidden">
+
+      <div class="stats-grid">
+        <div class="stat-card">
+          <div class="stat-value" id="stat-votos">—</div>
+          <div class="stat-label">Votos Emitidos</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-value" id="stat-participantes">—</div>
+          <div class="stat-label">Participantes</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-value" id="stat-candidatos">—</div>
+          <div class="stat-label">Candidatos</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-value" id="stat-ganador-pct" style="font-size:1.5rem;">—</div>
+          <div class="stat-label">Líder actual</div>
+        </div>
+      </div>
+
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:1.5rem; margin-bottom:1.5rem;">
+        <div class="card" style="margin-bottom:0;">
+          <h2>📊 Votos por Candidato</h2>
+          <div class="chart-container"><canvas id="chartBarras"></canvas></div>
+        </div>
+        <div class="card" style="margin-bottom:0;">
+          <h2>🥧 Distribución</h2>
+          <div class="chart-container"><canvas id="chartTorta"></canvas></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>🏅 Ranking de Candidatos</h2>
+        <div id="alert-resultados"></div>
+        <div class="resultados-list" id="resultados-list"></div>
+      </div>
+
+      <div class="text-center mt-2">
+        <button class="btn btn-secondary" onclick="cargarResultados()">🔄 Actualizar</button>
+        <span style="font-size:0.78rem; color:#a0aec0; margin-left:0.8rem;" id="ultima-actualizacion"></span>
+      </div>
+    </div>
+
+    <div id="panel-vacio" class="card text-center" style="padding:3rem;">
+      <div style="font-size:3rem; margin-bottom:1rem;">📋</div>
+      <p style="color:#718096;">Seleccione una elección arriba para ver los resultados.</p>
+    </div>
+
+  </div>
+
+  <!-- ══════════════════════════════════════════════
+       TAB 2 — REPORTES
+  ══════════════════════════════════════════════ -->
+  <div class="tab-panel" id="tab-reportes">
+
+    <div class="card no-print" id="selector-reporte">
+      <h2>📄 Generar Reporte</h2>
+      <div id="alert-reporte-sel"></div>
+      <div class="form-group">
+        <label for="select-reporte">Seleccione la elección a reportar</label>
+        <select id="select-reporte" onchange="generarReporte()">
+          <option value="">— Seleccione una elección —</option>
+        </select>
+      </div>
+    </div>
+
+    <!-- Placeholder -->
+    <div id="reporte-vacio" class="card text-center" style="padding:3rem;">
+      <div style="font-size:3rem; margin-bottom:1rem;">📄</div>
+      <p style="color:#718096;">Seleccione una elección para generar su reporte.</p>
+    </div>
+
+    <!-- Reporte generado -->
+    <div id="reporte-contenido" class="hidden">
+
+      <div style="display:flex; justify-content:flex-end; gap:0.8rem; margin-bottom:1rem;" class="no-print">
+        <button class="btn btn-secondary" onclick="generarReporte()">🔄 Actualizar</button>
+        <button class="btn btn-primary"   id="btn-imprimir" onclick="window.print()">🖨️ Imprimir / Guardar PDF</button>
+      </div>
+
+      <div class="report-card">
+        <div class="report-header">
+          <div>
+            <div class="report-title" id="rpt-nombre">—</div>
+            <div class="report-meta">
+              <span id="rpt-estado-badge"></span>
+              &nbsp;·&nbsp; Generado: <span id="rpt-generado">—</span>
+            </div>
+          </div>
+          <div style="text-align:right; font-size:0.8rem; color:#718096;">
+            <div>Apertura: <strong id="rpt-apertura">—</strong></div>
+            <div style="margin-top:0.3rem;">Cierre: <strong id="rpt-cierre">—</strong></div>
+          </div>
+        </div>
+
+        <div class="report-stat-row">
+          <div class="report-stat">
+            <div class="val" id="rpt-total-votos">—</div>
+            <div class="lbl">Votos emitidos</div>
+          </div>
+          <div class="report-stat">
+            <div class="val" id="rpt-participantes">—</div>
+            <div class="lbl">Participantes</div>
+          </div>
+          <div class="report-stat">
+            <div class="val" id="rpt-candidatos">—</div>
+            <div class="lbl">Candidatos</div>
+          </div>
+        </div>
+
+        <h3 style="font-size:0.95rem; font-weight:700; color:#2b6cb0; margin-bottom:0.8rem; margin-top:0.5rem;">
+          Resultados por Candidato
+        </h3>
+        <div id="alert-reporte"></div>
+        <table class="report-table">
+          <thead>
+            <tr>
+              <th>Pos.</th>
+              <th>Candidato</th>
+              <th>Partido / Coalición</th>
+              <th style="text-align:right;">Votos</th>
+              <th>%</th>
+              <th>Distribución</th>
+            </tr>
+          </thead>
+          <tbody id="tabla-reporte"></tbody>
+        </table>
+
+        <div style="margin-top:1.5rem; padding-top:1rem; border-top:1px solid #e2e8f0; font-size:0.75rem; color:#a0aec0; text-align:center;">
+          Sistema de Votación Electrónica — Documento generado automáticamente
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════════════════
+       TAB 3 — HISTORIAL
+  ══════════════════════════════════════════════ -->
+  <div class="tab-panel" id="tab-historial">
+    <div class="card">
+      <h2 style="justify-content:space-between;">
+        📅 Historial de Elecciones
+        <button class="btn btn-secondary" style="font-size:0.78rem; padding:0.3rem 0.8rem;" onclick="cargarHistorial()">🔄</button>
+      </h2>
+      <div id="alert-historial"></div>
+      <div style="overflow-x:auto;">
+        <table class="hist-table">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Elección</th>
+              <th>Estado</th>
+              <th>Fecha y hora de apertura</th>
+              <th>Fecha y hora de cierre</th>
+            </tr>
+          </thead>
+          <tbody id="tabla-historial">
+            <tr><td colspan="5" style="text-align:center; padding:2rem; color:#a0aec0;">Cargando...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+</main>
+
+<footer>
+  Sistema de Votación Electrónica &mdash; Los resultados se actualizan en tiempo real.
+</footer>
+
+<script>
+  const API = 'http://localhost:8080/api';
+
+  let chartBarras = null;
+  let chartTorta  = null;
+
+  const COLORES = [
+    '#4299e1','#48bb78','#ed8936','#9f7aea',
+    '#f56565','#38b2ac','#ed64a6','#ecc94b',
+    '#667eea','#fc8181'
+  ];
+
+  const BADGE_STYLE = {
+    PROGRAMADA: 'background:#ebf8ff; color:#2b6cb0;',
+    ABIERTA:    'background:#f0fff4; color:#276749;',
+    CERRADA:    'background:#fff5f5; color:#9b2c2c;',
+    AUDITADA:   'background:#faf5ff; color:#553c9a;'
+  };
+
+  // ── Tabs ──────────────────────────────────────────────────
+
+  function cambiarTab(nombre, btnEl) {
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+    btnEl.classList.add('active');
+    document.getElementById(`tab-${nombre}`).classList.add('active');
+    if (nombre === 'historial') cargarHistorial();
+  }
+
+  // ── Sesión admin ──────────────────────────────────────────
+
+  function verificarSesion() {
+    if (sessionStorage.getItem('adminLogueado') === 'true') {
+      document.getElementById('login-overlay').classList.add('hidden');
+    }
+  }
+
+  async function iniciarSesion() {
+    const usuario   = document.getElementById('login-usuario').value.trim();
+    const contrasena = document.getElementById('login-contrasena').value;
+    if (!usuario || !contrasena) {
+      showAlert('alert-login', 'warning', 'Complete usuario y contraseña.');
+      return;
+    }
+    try {
+      const res  = await fetch(`${API}/admin/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ usuario, contrasena })
+      });
+      const data = await res.json();
+      if (data.ok) {
+        sessionStorage.setItem('adminLogueado', 'true');
+        document.getElementById('login-overlay').classList.add('hidden');
+        await cargarListaElecciones();
+      } else {
+        showAlert('alert-login', 'error', data.mensaje ?? 'Credenciales incorrectas.');
+      }
+    } catch {
+      showAlert('alert-login', 'error', 'No se pudo conectar al servidor.');
+    }
+  }
+
+  function cerrarSesion() {
+    sessionStorage.removeItem('adminLogueado');
+    document.getElementById('login-usuario').value    = '';
+    document.getElementById('login-contrasena').value = '';
+    showAlert('alert-login', '', '');
+    document.getElementById('login-overlay').classList.remove('hidden');
+  }
+
+  // Alternar visibilidad de contraseña
+  function togglePasswordVisibility(inputId) {
+    const input = document.getElementById(inputId);
+    const wrapper = input.closest('.password-toggle-wrapper');
+    const btn = wrapper.querySelector('.password-toggle-btn');
+    
+    if (input.type === 'password') {
+      input.type = 'text';
+      btn.textContent = '🙈';
+    } else {
+      input.type = 'password';
+      btn.textContent = '👁️';
+    }
+  }
+
+  // ── Inicialización ────────────────────────────────────────
+
+  window.addEventListener('DOMContentLoaded', async () => {
+    // Tecla Enter en campos de login
+    ['login-usuario', 'login-contrasena'].forEach(id =>
+      document.getElementById(id).addEventListener('keydown', e => {
+        if (e.key === 'Enter') iniciarSesion();
+      })
+    );
+
+    verificarSesion();
+
+    // Solo carga datos si ya está autenticado
+    if (sessionStorage.getItem('adminLogueado') === 'true') {
+      await cargarListaElecciones();
+    }
+
+    setInterval(() => {
+      if (sessionStorage.getItem('adminLogueado') !== 'true') return;
+      const sel = document.getElementById('select-eleccion');
+      if (sel.value) cargarResultados();
+    }, 30000);
+  });
+
+  // ── Cargar lista de elecciones (pobla todos los selects) ──
+
+  async function cargarListaElecciones() {
+    try {
+      const res = await fetch(`${API}/elecciones`);
+      const elecciones = await res.json();
+
+      if (elecciones.length === 0) {
+        showAlert('alert-selector', 'warning', 'No hay elecciones registradas.');
+        return;
+      }
+
+      ['select-eleccion', 'select-reporte'].forEach(id => {
+        const sel = document.getElementById(id);
+        elecciones.forEach(e => {
+          const opt = document.createElement('option');
+          opt.value = e.idEleccion;
+          opt.textContent = `${e.nombreEleccion} [${e.estado}]`;
+          sel.appendChild(opt);
+        });
+      });
+
+      if (elecciones.length === 1) {
+        document.getElementById('select-eleccion').value = elecciones[0].idEleccion;
+        await cargarResultados();
+      }
+    } catch (e) {
+      showAlert('alert-selector', 'error', 'Error al cargar las elecciones. Verifique que el servidor esté activo.');
+    }
+  }
+
+  // ── TAB RESULTADOS ────────────────────────────────────────
+
+  async function cargarResultados() {
+    const idEleccion = document.getElementById('select-eleccion').value;
+    if (!idEleccion) {
+      document.getElementById('panel-resultados').classList.add('hidden');
+      document.getElementById('panel-vacio').classList.remove('hidden');
+      return;
+    }
+    showAlert('alert-resultados', '', '');
+    try {
+      const [resR, resP] = await Promise.all([
+        fetch(`${API}/resultados/${idEleccion}`),
+        fetch(`${API}/resultados/${idEleccion}/participantes`)
+      ]);
+      if (!resR.ok) { showAlert('alert-resultados', 'error', 'No se pudieron cargar los resultados.'); return; }
+
+      const resultados    = await resR.json();
+      const participantes = resP.ok ? await resP.json() : '—';
+
+      renderResultados(resultados, participantes);
+      document.getElementById('panel-vacio').classList.add('hidden');
+      document.getElementById('panel-resultados').classList.remove('hidden');
+      document.getElementById('ultima-actualizacion').textContent =
+        `Actualizado: ${new Date().toLocaleTimeString('es-CO')}`;
+    } catch (e) {
+      showAlert('alert-resultados', 'error', 'Error de conexión al servidor.');
+    }
+  }
+
+  function renderResultados(resultados, participantes) {
+    if (!resultados || resultados.length === 0) {
+      showAlert('alert-resultados', 'info', 'Aún no hay votos registrados para esta elección.');
+      document.getElementById('resultados-list').innerHTML = '';
+      actualizarStats([], participantes);
+      renderGraficos([]);
+      return;
+    }
+    resultados.sort((a, b) => (b.totalVotos ?? 0) - (a.totalVotos ?? 0));
+    actualizarStats(resultados, participantes);
+    renderGraficos(resultados);
+    renderTablaResultados(resultados);
+  }
+
+  function actualizarStats(resultados, participantes) {
+    const totalVotos = resultados.reduce((s, r) => s + (r.totalVotos ?? 0), 0);
+    const ganador    = resultados[0];
+    document.getElementById('stat-votos').textContent        = totalVotos;
+    document.getElementById('stat-participantes').textContent = participantes !== '—' ? participantes : totalVotos;
+    document.getElementById('stat-candidatos').textContent   = resultados.length;
+    document.getElementById('stat-ganador-pct').textContent  = ganador
+      ? `${parseFloat(ganador.porcentaje ?? 0).toFixed(1)}%` : '—';
+  }
+
+  function renderGraficos(resultados) {
+    const labels  = resultados.map(r => r.nombrePolitico ?? r.nombreCandidato ?? 'Candidato');
+    const votos   = resultados.map(r => r.totalVotos ?? 0);
+    const colores = resultados.map((_, i) => COLORES[i % COLORES.length]);
+
+    if (chartBarras) chartBarras.destroy();
+    chartBarras = new Chart(document.getElementById('chartBarras'), {
+      type: 'bar',
+      data: { labels, datasets: [{ label:'Votos', data: votos, backgroundColor: colores, borderRadius:6, borderSkipped:false }] },
+      options: {
+        responsive:true, maintainAspectRatio:false,
+        plugins: { legend:{display:false}, tooltip:{ callbacks:{ label: ctx => ` ${ctx.parsed.y} votos` } } },
+        scales: { y:{ beginAtZero:true, ticks:{precision:0}, grid:{color:'#f0f4f8'} }, x:{ grid:{display:false} } }
+      }
+    });
+
+    if (chartTorta) chartTorta.destroy();
+    if (resultados.length === 0) return;
+    chartTorta = new Chart(document.getElementById('chartTorta'), {
+      type: 'doughnut',
+      data: { labels, datasets: [{ data: votos, backgroundColor: colores, hoverOffset:8, borderWidth:2, borderColor:'#fff' }] },
+      options: {
+        responsive:true, maintainAspectRatio:false,
+        plugins: {
+          legend: { position:'bottom', labels:{ font:{size:11}, padding:12 } },
+          tooltip: { callbacks: { label: ctx => {
+            const total = ctx.dataset.data.reduce((a,b)=>a+b,0);
+            const pct = total > 0 ? ((ctx.parsed/total)*100).toFixed(1) : 0;
+            return ` ${ctx.parsed} votos (${pct}%)`;
+          }}}
+        }
+      }
+    });
+  }
+
+  function renderTablaResultados(resultados) {
+    const totalVotos = resultados.reduce((s, r) => s + (r.totalVotos ?? 0), 0);
+    const rankIcons  = ['🥇','🥈','🥉'];
+    document.getElementById('resultados-list').innerHTML = resultados.map((r, i) => {
+      const votos = r.totalVotos ?? 0;
+      const pct   = totalVotos > 0 ? ((votos / totalVotos) * 100).toFixed(1) : '0.0';
+      const rankClass = i === 0 ? 'gold' : i === 1 ? 'silver' : i === 2 ? 'bronze' : '';
+      const color = COLORES[i % COLORES.length];
+      return `
+        <div class="resultado-row">
+          <div class="resultado-rank ${rankClass}">${rankIcons[i] ?? `#${i+1}`}</div>
+          <div class="resultado-info">
+            <div class="resultado-nombre">${r.nombrePolitico ?? r.nombreCandidato ?? '—'}</div>
+            <div class="resultado-partido">${r.partidoCoalicion ?? ''}</div>
+          </div>
+          <div class="resultado-bar-wrap">
+            <div class="resultado-bar-bg">
+              <div class="resultado-bar-fill" style="width:${pct}%; background:${color};"></div>
+            </div>
+          </div>
+          <div class="resultado-votos">
+            <div>${votos}</div>
+            <div class="resultado-porcentaje">${pct}%</div>
+          </div>
+        </div>`;
+    }).join('');
+  }
+
+  // ── TAB REPORTES ──────────────────────────────────────────
+
+  async function generarReporte() {
+    const idEleccion = document.getElementById('select-reporte').value;
+    if (!idEleccion) {
+      document.getElementById('reporte-contenido').classList.add('hidden');
+      document.getElementById('reporte-vacio').classList.remove('hidden');
+      return;
+    }
+    showAlert('alert-reporte-sel', 'info', 'Generando reporte...');
+    showAlert('alert-reporte', '', '');
+
+    try {
+      const [resEleccion, resResultados, resParticipantes] = await Promise.all([
+        fetch(`${API}/elecciones/${idEleccion}`),
+        fetch(`${API}/resultados/${idEleccion}`),
+        fetch(`${API}/resultados/${idEleccion}/participantes`)
+      ]);
+
+      const eleccion      = await resEleccion.json();
+      const resultados    = resResultados.ok ? await resResultados.json() : [];
+      const participantes = resParticipantes.ok ? await resParticipantes.json() : 0;
+
+      resultados.sort((a, b) => (b.totalVotos ?? 0) - (a.totalVotos ?? 0));
+      const totalVotos = resultados.reduce((s, r) => s + (r.totalVotos ?? 0), 0);
+
+      // Cabecera del reporte
+      document.getElementById('rpt-nombre').textContent    = eleccion.nombreEleccion;
+      document.getElementById('rpt-generado').textContent  = new Date().toLocaleString('es-CO');
+      document.getElementById('rpt-apertura').textContent  = formatearFecha(eleccion.fechaApertura);
+      document.getElementById('rpt-cierre').textContent    = formatearFecha(eleccion.fechaCierre);
+      document.getElementById('rpt-total-votos').textContent  = totalVotos;
+      document.getElementById('rpt-participantes').textContent = participantes;
+      document.getElementById('rpt-candidatos').textContent    = resultados.length;
+
+      const badgeStyle = BADGE_STYLE[eleccion.estado] ?? '';
+      document.getElementById('rpt-estado-badge').innerHTML =
+        `<span style="display:inline-block; padding:0.2rem 0.7rem; border-radius:99px; font-size:0.75rem; font-weight:700; ${badgeStyle}">${eleccion.estado}</span>`;
+
+      // Tabla de candidatos
+      const tbody = document.getElementById('tabla-reporte');
+      if (resultados.length === 0) {
+        showAlert('alert-reporte', 'info', 'No hay votos registrados para esta elección.');
+        tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; padding:1.5rem; color:#a0aec0;">Sin votos</td></tr>';
+      } else {
+        const rankIcons = ['🥇','🥈','🥉'];
+        tbody.innerHTML = resultados.map((r, i) => {
+          const votos  = r.totalVotos ?? 0;
+          const pct    = totalVotos > 0 ? ((votos / totalVotos) * 100).toFixed(2) : '0.00';
+          const color  = COLORES[i % COLORES.length];
+          const rowCls = i === 0 ? 'winner-row' : '';
+          return `
+            <tr class="${rowCls}">
+              <td style="font-weight:700;">${rankIcons[i] ?? `#${i+1}`}</td>
+              <td>${r.nombrePolitico ?? r.nombreCandidato ?? '—'}</td>
+              <td style="color:#718096;">${r.partidoCoalicion ?? '—'}</td>
+              <td style="text-align:right; font-weight:700;">${votos}</td>
+              <td style="font-weight:600; color:${color};">${pct}%</td>
+              <td>
+                <div class="pct-bar-wrap">
+                  <div class="pct-bar-fill" style="width:${pct}%; background:${color};"></div>
+                </div>
+              </td>
+            </tr>`;
+        }).join('');
+      }
+
+      document.getElementById('reporte-vacio').classList.add('hidden');
+      document.getElementById('reporte-contenido').classList.remove('hidden');
+      showAlert('alert-reporte-sel', '', '');
+    } catch (e) {
+      showAlert('alert-reporte-sel', 'error', 'Error al generar el reporte.');
+    }
+  }
+
+  // ── TAB HISTORIAL ─────────────────────────────────────────
+
+  async function cargarHistorial() {
+    const tbody = document.getElementById('tabla-historial');
+    showAlert('alert-historial', '', '');
+    tbody.innerHTML = '<tr><td colspan="5" style="text-align:center; padding:2rem; color:#a0aec0;">Cargando...</td></tr>';
+    try {
+      const res = await fetch(`${API}/elecciones`);
+      const elecciones = await res.json();
+      if (elecciones.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="5" style="text-align:center; padding:2rem; color:#a0aec0;">No hay elecciones registradas.</td></tr>';
+        return;
+      }
+      tbody.innerHTML = elecciones.map(e => {
+        const bs = BADGE_STYLE[e.estado] ?? '';
+        return `
+          <tr>
+            <td style="color:#a0aec0;">${e.idEleccion}</td>
+            <td style="font-weight:600;">${e.nombreEleccion}</td>
+            <td><span style="display:inline-block; padding:0.2rem 0.6rem; border-radius:99px; font-size:0.72rem; font-weight:700; ${bs}">${e.estado}</span></td>
+            <td>${formatearFecha(e.fechaApertura)}</td>
+            <td>${formatearFecha(e.fechaCierre)}</td>
+          </tr>`;
+      }).join('');
+    } catch (err) {
+      showAlert('alert-historial', 'error', 'Error al cargar el historial.');
+      tbody.innerHTML = '<tr><td colspan="5" style="text-align:center; padding:2rem; color:#a0aec0;">—</td></tr>';
+    }
+  }
+
+  // ── Utilidades ────────────────────────────────────────────
+
+  function formatearFecha(fechaStr) {
+    if (!fechaStr) return '<span style="color:#a0aec0;">—</span>';
+    return new Date(fechaStr).toLocaleString('es-CO', {
+      year:'numeric', month:'2-digit', day:'2-digit',
+      hour:'2-digit', minute:'2-digit', second:'2-digit', hour12:false
+    });
+  }
+
+  function showAlert(containerId, tipo, mensaje) {
+    const el = document.getElementById(containerId);
+    if (!el) return;
+    if (!mensaje) { el.innerHTML = ''; return; }
+    const iconos = { info:'ℹ️', success:'✅', warning:'⚠️', error:'❌' };
+    el.innerHTML = `<div class="alert alert-${tipo}">${iconos[tipo]||''} ${mensaje}</div>`;
+  }
+</script>
+
+</body>
+</html>

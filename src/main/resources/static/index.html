@@ -1,0 +1,490 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sistema de Votación Electrónica</title>
+  <link rel="stylesheet" href="estilo.css" />
+</head>
+<body>
+
+<header>
+  <span class="logo">🗳️</span>
+  <div>
+    <h1>Sistema de Votación Electrónica</h1>
+    <p>Plataforma segura de voto electrónico</p>
+  </div>
+  <nav style="display:flex; gap:0.6rem;">
+    <a href="admin.html">🏛️ Registraduría</a>
+  </nav>
+</header>
+
+<main>
+
+  <!-- Steps indicator -->
+  <div class="steps" id="steps">
+    <div class="step active" id="step-ind-1">
+      <div class="step-circle">1</div>
+      <span class="step-label">Identificación</span>
+    </div>
+    <div class="step" id="step-ind-2">
+      <div class="step-circle">2</div>
+      <span class="step-label">Elección</span>
+    </div>
+    <div class="step" id="step-ind-3">
+      <div class="step-circle">3</div>
+      <span class="step-label">Candidato</span>
+    </div>
+    <div class="step" id="step-ind-4">
+      <div class="step-circle">4</div>
+      <span class="step-label">Confirmar</span>
+    </div>
+  </div>
+
+  <!-- STEP 1: Identificación del votante -->
+  <div class="card" id="panel-step1">
+    <h2>👤 Identificación del Votante</h2>
+    <div id="alert-votante"></div>
+    <div class="form-group">
+      <label for="cedula">Número de Cédula / DNI</label>
+      <input type="text" id="cedula" placeholder="Ej: 12345678" maxlength="20" />
+    </div>
+    <button class="btn btn-primary btn-full" onclick="buscarVotante()">
+      Buscar Votante
+    </button>
+
+    <div id="info-votante" class="mt-2 hidden">
+      <div class="voter-info">
+        <div class="voter-avatar" id="voter-initials">?</div>
+        <div>
+          <div class="voter-name" id="voter-name">—</div>
+          <div class="voter-cedula" id="voter-cedula">—</div>
+        </div>
+      </div>
+
+      <!-- Verificación biométrica (solo si el votante tiene huella registrada) -->
+      <div id="panel-verificar-huella" class="hidden" style="margin-top:1rem; padding:1rem; background:#ebf8ff; border:1.5px solid #bee3f8; border-radius:10px;">
+        <div style="font-weight:700; font-size:0.9rem; color:#2b6cb0; margin-bottom:0.5rem;">🖐 Verificación Biométrica</div>
+        <p style="font-size:0.82rem; color:#2d3748; margin-bottom:0.8rem;">Coloque su dedo en el lector para verificar su identidad.</p>
+        <div id="alert-huella-votante"></div>
+        <button class="btn btn-primary btn-full" id="btn-verificar-huella" onclick="verificarHuella()">
+          🖐 Verificar Huella
+        </button>
+      </div>
+
+      <div class="mt-2">
+        <button class="btn btn-primary btn-full" id="btn-continuar-eleccion" onclick="irAEleccion()" disabled>
+          Continuar →
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- STEP 2: Selección de elección -->
+  <div class="card hidden" id="panel-step2">
+    <h2>🗳️ Seleccionar Elección</h2>
+    <div id="alert-eleccion"></div>
+    <div class="form-group">
+      <label for="select-eleccion">Elecciones abiertas disponibles</label>
+      <select id="select-eleccion" onchange="onEleccionChange()">
+        <option value="">— Seleccione una elección —</option>
+      </select>
+    </div>
+    <div class="flex-gap mt-2">
+      <button class="btn btn-secondary" onclick="volverAStep1()">← Volver</button>
+      <button class="btn btn-primary" id="btn-ir-candidatos" onclick="irACandidatos()" disabled>
+        Ver Candidatos →
+      </button>
+    </div>
+  </div>
+
+  <!-- STEP 3: Selección de candidato -->
+  <div class="card hidden" id="panel-step3">
+    <h2>🏅 Seleccionar Candidato</h2>
+    <div id="alert-candidato"></div>
+    <div class="candidatos-grid" id="candidatos-grid"></div>
+    <div class="flex-gap mt-3">
+      <button class="btn btn-secondary" onclick="volverAStep2()">← Volver</button>
+      <button class="btn btn-primary" id="btn-ir-confirmar" onclick="irAConfirmar()" disabled>
+        Continuar →
+      </button>
+    </div>
+  </div>
+
+  <!-- STEP 4: Confirmación y voto -->
+  <div class="card hidden" id="panel-step4">
+    <h2>✅ Confirmar Voto</h2>
+    <div id="alert-confirmar"></div>
+
+    <div class="alert alert-warning">
+      ⚠️ Por favor revise su selección antes de confirmar. El voto <strong>no se puede cambiar</strong>.
+    </div>
+
+    <div class="voter-info mt-2">
+      <div class="voter-avatar" id="confirm-initials">?</div>
+      <div>
+        <div class="voter-name" id="confirm-name">—</div>
+        <div class="voter-cedula" id="confirm-cedula">—</div>
+      </div>
+    </div>
+
+    <div style="margin-top:1rem; padding:1rem; background:#f7fafc; border-radius:10px; border:1.5px solid #e2e8f0;">
+      <div style="font-size:0.82rem; color:#718096; margin-bottom:0.3rem;">ELECCIÓN</div>
+      <div style="font-weight:700;" id="confirm-eleccion">—</div>
+      <div style="font-size:0.82rem; color:#718096; margin-top:0.8rem; margin-bottom:0.3rem;">CANDIDATO</div>
+      <div style="font-weight:700;" id="confirm-candidato">—</div>
+      <div style="font-size:0.78rem; color:#718096;" id="confirm-partido">—</div>
+    </div>
+
+    <div class="flex-gap mt-3">
+      <button class="btn btn-secondary" onclick="volverAStep3()">← Volver</button>
+      <button class="btn btn-success" id="btn-votar" onclick="emitirVoto()" style="flex:1;">
+        ✔ Emitir Voto
+      </button>
+    </div>
+  </div>
+
+  <!-- STEP 5: Éxito -->
+  <div class="card hidden" id="panel-exito">
+    <div class="success-screen">
+      <div class="success-icon">🎉</div>
+      <h2>¡Voto Registrado!</h2>
+      <p>Su voto ha sido emitido correctamente de forma anónima y segura.</p>
+      <div class="mt-3">
+        <button class="btn btn-primary" onclick="nuevaVotacion()">
+          Nueva Votación
+        </button>
+      </div>
+    </div>
+  </div>
+
+</main>
+
+<footer>
+  Sistema de Votación Electrónica &mdash; Todos los votos son anónimos y seguros.
+</footer>
+
+<script>
+  const API = 'http://localhost:8080/api';
+
+  // Estado global de la sesión de votación
+  const estado = {
+    votante: null,
+    eleccion: null,
+    candidato: null,
+    // Valores fijos para prototipo (ajustar según hardware real)
+    idMesa: 1,
+    idDispositivo: 1
+  };
+
+  // ── Utilidades ────────────────────────────────────────────
+
+  function showAlert(containerId, tipo, mensaje) {
+    const el = document.getElementById(containerId);
+    if (!mensaje) { el.innerHTML = ''; return; }
+    const iconos = { info: 'ℹ️', success: '✅', warning: '⚠️', error: '❌' };
+    el.innerHTML = `<div class="alert alert-${tipo}">${iconos[tipo] || ''} ${mensaje}</div>`;
+  }
+
+  function setLoading(btnId, loading, texto) {
+    const btn = document.getElementById(btnId);
+    if (!btn) return;
+    if (loading) {
+      btn.disabled = true;
+      btn.innerHTML = `<span class="spinner"></span> ${texto}`;
+    } else {
+      btn.disabled = false;
+      btn.innerHTML = texto;
+    }
+  }
+
+  function actualizarSteps(paso) {
+    for (let i = 1; i <= 4; i++) {
+      const el = document.getElementById(`step-ind-${i}`);
+      el.classList.remove('active', 'done');
+      if (i < paso)  el.classList.add('done');
+      if (i === paso) el.classList.add('active');
+    }
+  }
+
+  function mostrarPanel(id) {
+    ['panel-step1','panel-step2','panel-step3','panel-step4','panel-exito'].forEach(p => {
+      document.getElementById(p).classList.add('hidden');
+    });
+    document.getElementById(id).classList.remove('hidden');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function iniciales(nombre, apellido) {
+    return ((nombre?.[0] ?? '') + (apellido?.[0] ?? '')).toUpperCase() || '?';
+  }
+
+  // ── STEP 1: Buscar votante ────────────────────────────────
+
+  async function buscarVotante() {
+    const cedula = document.getElementById('cedula').value.trim();
+    showAlert('alert-votante', '', '');
+    document.getElementById('info-votante').classList.add('hidden');
+
+    if (!cedula) {
+      showAlert('alert-votante', 'warning', 'Ingrese su número de cédula.');
+      return;
+    }
+
+    const btn = document.querySelector('#panel-step1 .btn-primary');
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner"></span> Buscando...';
+
+    try {
+      const res = await fetch(`${API}/votantes/cedula/${encodeURIComponent(cedula)}`);
+      if (!res.ok) {
+        showAlert('alert-votante', 'error', 'Votante no encontrado. Verifique su cédula.');
+        return;
+      }
+      const votante = await res.json();
+      estado.votante = votante;
+
+      document.getElementById('voter-initials').textContent = iniciales(votante.nombre, votante.apellido);
+      document.getElementById('voter-name').textContent = `${votante.nombre} ${votante.apellido}`;
+      document.getElementById('voter-cedula').textContent = `Cédula: ${votante.cedulaDni}`;
+      document.getElementById('info-votante').classList.remove('hidden');
+
+      const tieneHuella = votante.huellaDactilar !== null && votante.huellaDactilar !== undefined;
+      const panelHuella = document.getElementById('panel-verificar-huella');
+      const btnContinuar = document.getElementById('btn-continuar-eleccion');
+      const alertHuella  = document.getElementById('alert-huella-votante');
+
+      alertHuella.innerHTML = '';
+
+      if (tieneHuella) {
+        // Requiere verificación biométrica
+        panelHuella.classList.remove('hidden');
+        btnContinuar.disabled = true;
+        showAlert('alert-votante', 'info', 'Votante identificado. Verifique su huella para continuar.');
+      } else {
+        // Sin huella registrada — no puede votar
+        panelHuella.classList.add('hidden');
+        btnContinuar.disabled = true;
+        showAlert('alert-votante', 'error', 'No tiene huella dactilar registrada. Contacte al administrador antes de votar.');
+      }
+    } catch (e) {
+      showAlert('alert-votante', 'error', 'Error al conectar con el servidor.');
+    } finally {
+      btn.disabled = false;
+      btn.innerHTML = 'Buscar Votante';
+    }
+  }
+
+  async function verificarHuella() {
+    showAlert('alert-huella-votante', 'info', 'Coloque el dedo en el lector...');
+    setLoading('btn-verificar-huella', true, '⏳ Verificando...');
+    try {
+      const res  = await fetch(`${API}/huella/verificar/${estado.votante.idVotante}`, { method: 'POST' });
+      const data = await res.json();
+      if (data.ok) {
+        showAlert('alert-huella-votante', 'success', data.mensaje);
+        document.getElementById('btn-continuar-eleccion').disabled = false;
+        document.getElementById('btn-verificar-huella').disabled   = true;
+      } else {
+        showAlert('alert-huella-votante', 'error', data.mensaje);
+      }
+    } catch (e) {
+      showAlert('alert-huella-votante', 'error', 'Error al conectar con el servidor.');
+    } finally {
+      setLoading('btn-verificar-huella', false, '🖐 Verificar Huella');
+    }
+  }
+
+  function irAEleccion() {
+    mostrarPanel('panel-step2');
+    actualizarSteps(2);
+    cargarElecciones();
+  }
+
+  function volverAStep1() {
+    mostrarPanel('panel-step1');
+    actualizarSteps(1);
+  }
+
+  // ── STEP 2: Cargar elecciones ─────────────────────────────
+
+  async function cargarElecciones() {
+    showAlert('alert-eleccion', '', '');
+    const sel = document.getElementById('select-eleccion');
+    sel.innerHTML = '<option value="">Cargando...</option>';
+    document.getElementById('btn-ir-candidatos').disabled = true;
+
+    try {
+      const res = await fetch(`${API}/elecciones/abiertas`);
+      const elecciones = await res.json();
+
+      sel.innerHTML = '<option value="">— Seleccione una elección —</option>';
+      if (elecciones.length === 0) {
+        showAlert('alert-eleccion', 'warning', 'No hay elecciones abiertas en este momento.');
+        return;
+      }
+      elecciones.forEach(e => {
+        const opt = document.createElement('option');
+        opt.value = e.idEleccion;
+        opt.textContent = e.nombreEleccion;
+        opt.dataset.nombre = e.nombreEleccion;
+        sel.appendChild(opt);
+      });
+    } catch (e) {
+      showAlert('alert-eleccion', 'error', 'Error al cargar las elecciones.');
+    }
+  }
+
+  function onEleccionChange() {
+    const sel = document.getElementById('select-eleccion');
+    const opt = sel.options[sel.selectedIndex];
+    document.getElementById('btn-ir-candidatos').disabled = !sel.value;
+    if (sel.value) {
+      estado.eleccion = { idEleccion: parseInt(sel.value), nombreEleccion: opt.dataset.nombre };
+    }
+  }
+
+  async function irACandidatos() {
+    if (!estado.eleccion) return;
+
+    // Verificar si ya votó
+    try {
+      const r = await fetch(`${API}/votacion/ya-voto/${estado.votante.idVotante}/${estado.eleccion.idEleccion}`);
+      const yaVoto = await r.json();
+      if (yaVoto === true || yaVoto === 'true') {
+        showAlert('alert-eleccion', 'warning', 'Usted ya ha votado en esta elección.');
+        return;
+      }
+    } catch (e) {
+      // Si el endpoint falla, continuar de todas formas
+    }
+
+    mostrarPanel('panel-step3');
+    actualizarSteps(3);
+    cargarCandidatos(estado.eleccion.idEleccion);
+  }
+
+  function volverAStep2() {
+    mostrarPanel('panel-step2');
+    actualizarSteps(2);
+  }
+
+  // ── STEP 3: Candidatos ────────────────────────────────────
+
+  async function cargarCandidatos(idEleccion) {
+    showAlert('alert-candidato', '', '');
+    const grid = document.getElementById('candidatos-grid');
+    grid.innerHTML = '<p style="color:#718096;">Cargando candidatos...</p>';
+    document.getElementById('btn-ir-confirmar').disabled = true;
+    estado.candidato = null;
+
+    try {
+      const res = await fetch(`${API}/candidatos/eleccion/${idEleccion}`);
+      const candidatos = await res.json();
+
+      grid.innerHTML = '';
+      if (candidatos.length === 0) {
+        grid.innerHTML = '<p style="color:#718096;">No hay candidatos registrados.</p>';
+        return;
+      }
+
+      candidatos.forEach(c => {
+        const card = document.createElement('div');
+        card.className = 'candidato-card';
+        card.dataset.id = c.idCandidato;
+        card.innerHTML = `
+          <div class="candidato-avatar">${iniciales(c.nombrePolitico, '')}</div>
+          <div class="candidato-nombre">${c.nombrePolitico}</div>
+          <div class="candidato-partido">${c.partidoCoalicion ?? '—'}</div>
+        `;
+        card.onclick = () => seleccionarCandidato(card, c);
+        grid.appendChild(card);
+      });
+    } catch (e) {
+      showAlert('alert-candidato', 'error', 'Error al cargar los candidatos.');
+    }
+  }
+
+  function seleccionarCandidato(card, candidato) {
+    document.querySelectorAll('.candidato-card').forEach(c => c.classList.remove('selected'));
+    card.classList.add('selected');
+    estado.candidato = candidato;
+    document.getElementById('btn-ir-confirmar').disabled = false;
+  }
+
+  function irAConfirmar() {
+    if (!estado.candidato) return;
+    mostrarPanel('panel-step4');
+    actualizarSteps(4);
+
+    document.getElementById('confirm-initials').textContent = iniciales(estado.votante.nombre, estado.votante.apellido);
+    document.getElementById('confirm-name').textContent = `${estado.votante.nombre} ${estado.votante.apellido}`;
+    document.getElementById('confirm-cedula').textContent = `Cédula: ${estado.votante.cedulaDni}`;
+    document.getElementById('confirm-eleccion').textContent = estado.eleccion.nombreEleccion;
+    document.getElementById('confirm-candidato').textContent = estado.candidato.nombrePolitico;
+    document.getElementById('confirm-partido').textContent = estado.candidato.partidoCoalicion ?? '';
+  }
+
+  function volverAStep3() {
+    mostrarPanel('panel-step3');
+    actualizarSteps(3);
+  }
+
+  // ── STEP 4: Emitir voto ───────────────────────────────────
+
+  async function emitirVoto() {
+    showAlert('alert-confirmar', '', '');
+    setLoading('btn-votar', true, 'Registrando voto...');
+
+    const payload = {
+      idVotante:    estado.votante.idVotante,
+      idEleccion:   estado.eleccion.idEleccion,
+      idCandidato:  estado.candidato.idCandidato,
+      idMesa:       estado.idMesa,
+      idDispositivo: estado.idDispositivo
+    };
+
+    try {
+      const res = await fetch(`${API}/votacion/votar`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+
+      if (!res.ok) {
+        const msg = await res.text();
+        showAlert('alert-confirmar', 'error', msg || 'Error al registrar el voto.');
+        return;
+      }
+
+      mostrarPanel('panel-exito');
+      document.getElementById('steps').classList.add('hidden');
+    } catch (e) {
+      showAlert('alert-confirmar', 'error', 'Error de conexión. Intente nuevamente.');
+    } finally {
+      setLoading('btn-votar', false, '✔ Emitir Voto');
+    }
+  }
+
+  // ── Reset ─────────────────────────────────────────────────
+
+  function nuevaVotacion() {
+    estado.votante = null;
+    estado.eleccion = null;
+    estado.candidato = null;
+    document.getElementById('cedula').value = '';
+    document.getElementById('info-votante').classList.add('hidden');
+    document.getElementById('alert-votante').innerHTML = '';
+    document.getElementById('steps').classList.remove('hidden');
+    mostrarPanel('panel-step1');
+    actualizarSteps(1);
+  }
+
+  // Permite buscar votante presionando Enter
+  document.getElementById('cedula').addEventListener('keyup', e => {
+    if (e.key === 'Enter') buscarVotante();
+  });
+</script>
+
+</body>
+</html>
